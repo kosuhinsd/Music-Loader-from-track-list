@@ -119,4 +119,62 @@ def main():
         safe_filename = sanitize_filename(f"{track_name}.mp3")
         filepath = os.path.join(OUTPUT_DIR, safe_filename)
         
-        # 🔥 ГЛАВНОЕ ИЗМЕН
+        # 🔥 ГЛАВНОЕ ИЗМЕНЕНИЕ: Проверка, существует ли уже файл
+        if os.path.exists(filepath) and os.path.getsize(filepath) > 0:
+            print(f"[{i}/{total_tracks}] {track_name}")
+            print(f"  ⏭️ Уже скачано, пропускаем: {safe_filename}")
+            skipped_count += 1
+            time.sleep(1) # Короткая пауза даже при пропуске
+            continue
+
+        encoded_query = urllib.parse.quote(track_name)
+        search_url = f"{BASE_URL}/?do=search&subaction=search&story={encoded_query}"
+        
+        print(f"[{i}/{total_tracks}] {track_name}")
+        
+        final_url, msg = get_download_link(session, search_url)
+        
+        if not final_url:
+            print(f"  ⚠️ Пропущено: {msg}")
+            failed_tracks.append(f"{track_name} | Причина: {msg}")
+            failed_count += 1
+            time.sleep(2)
+            continue
+            
+        print(f"  🔗 Ссылка получена")
+        print(f"  ⬇️ Скачивание...")
+        
+        success = download_file(session, final_url, filepath)
+        
+        if success:
+            print(f"  ✅ Успешно: {safe_filename}")
+            success_count += 1
+        else:
+            print(f"  ❌ Ошибка сохранения файла")
+            failed_tracks.append(f"{track_name} | Причина: Ошибка при сохранении файла на диск")
+            failed_count += 1
+
+        # Задержка между скачиваниями для избежания блокировки
+        time.sleep(3)
+
+    # === ИТОГОВАЯ СТАТИСТИКА ===
+    print("\n" + "="*60)
+    print("📊 ИТОГОВАЯ СТАТИСТИКА:")
+    print(f"✅ Успешно скачано (новых): {success_count}")
+    print(f"⏭️ Пропущено (уже существует): {skipped_count}")
+    print(f"❌ Не удалось скачать: {failed_count}")
+    print(f"📁 Файлы сохранены в папку: {os.path.abspath(OUTPUT_DIR)}")
+    
+    if failed_count > 0:
+        with open(FAILED_FILE, 'w', encoding='utf-8') as f:
+            f.write("СПИСОК ТРЕКОВ, КОТОРЫЕ НЕ УДАЛОСЬ СКАЧАТЬ:\n")
+            f.write("="*60 + "\n")
+            for item in failed_tracks:
+                f.write(f"- {item}\n")
+        print(f"📄 Полный список неудачных треков сохранен в файл: {os.path.abspath(FAILED_FILE)}")
+    else:
+        print("🎉 Все доступные треки из списка успешно обработаны!")
+    print("="*60)
+
+if __name__ == "__main__":
+    main()
